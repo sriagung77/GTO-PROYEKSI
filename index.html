@@ -1,0 +1,1333 @@
+<!doctype html>
+<html lang="id">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drag Proyeksi - Technical Drawing Game</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+        body {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #4a90e2 100%);
+            color: #ffffff;
+            overflow-x: hidden;
+            height: 100%;
+        }
+
+        .game-container {
+            min-height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(10px);
+            border-bottom: 3px solid #4a90e2;
+        }
+
+        .game-title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #ffffff;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .technical-icon {
+            width: 40px;
+            height: 40px;
+            background: #4a90e2;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            font-size: 18px;
+            border: 2px solid #ffffff;
+        }
+
+        .game-stats {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .stat-item {
+            background: rgba(74, 144, 226, 0.8);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .timer {
+            background: #ff6b6b;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .projection-workspace {
+            flex: 2;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            color: #2c3e50;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .technical-grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                linear-gradient(rgba(74, 144, 226, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(74, 144, 226, 0.1) 1px, transparent 1px);
+            background-size: 20px 20px;
+            opacity: 0.6;
+        }
+
+        .projection-views {
+            position: relative;
+            z-index: 2;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 30px;
+            height: 500px;
+            margin: 20px 0;
+        }
+
+        .projection-view {
+            border: 3px solid #4a90e2;
+            border-radius: 10px;
+            background: rgba(248, 249, 250, 0.9);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+            transition: all 0.3s ease;
+        }
+
+        .projection-view.drag-over {
+            border-color: #ff6b6b;
+            background: rgba(255, 107, 107, 0.1);
+            transform: scale(1.02);
+            box-shadow: 0 0 20px rgba(255, 107, 107, 0.3);
+        }
+
+        .projection-view.correct {
+            border-color: #27ae60;
+            background: rgba(39, 174, 96, 0.1);
+            box-shadow: 0 0 20px rgba(39, 174, 96, 0.3);
+        }
+
+        .view-label {
+            position: absolute;
+            top: 10px;
+            left: 15px;
+            background: #4a90e2;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .isometric-view {
+            grid-column: span 2;
+            border-color: #9b59b6;
+        }
+
+        .isometric-view .view-label {
+            background: #9b59b6;
+        }
+
+        .drop-zone-content {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: #7f8c8d;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .components-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .components-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            color: #2c3e50;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .component-item {
+            background: linear-gradient(145deg, #ffffff, #f8f9fa);
+            border: 2px solid #4a90e2;
+            border-radius: 12px;
+            padding: 15px;
+            margin: 10px 0;
+            cursor: grab;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            user-select: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            position: relative;
+        }
+
+        .component-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            border-color: #ff6b6b;
+        }
+
+        .component-item:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+
+        .component-item.placed {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            background: linear-gradient(145deg, #e8f5e8, #d4edda);
+            border-color: #27ae60;
+        }
+
+        .component-svg {
+            width: 80px;
+            height: 80px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .component-name {
+            font-weight: bold;
+            font-size: 14px;
+            color: #2c3e50;
+            text-align: center;
+        }
+
+        .technical-lines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .construction-line {
+            stroke: #4a90e2;
+            stroke-width: 1;
+            stroke-dasharray: 5,5;
+            opacity: 0;
+            animation: drawLine 2s ease-in-out forwards;
+        }
+
+        @keyframes drawLine {
+            0% { 
+                stroke-dashoffset: 100;
+                opacity: 0;
+            }
+            50% {
+                opacity: 0.8;
+            }
+            100% { 
+                stroke-dashoffset: 0;
+                opacity: 0.6;
+            }
+        }
+
+        .dimension-line {
+            stroke: #e74c3c;
+            stroke-width: 1.5;
+            opacity: 0;
+            animation: fadeIn 1s ease-in-out 1s forwards;
+        }
+
+        .dimension-text {
+            fill: #e74c3c;
+            font-size: 10px;
+            font-weight: bold;
+            opacity: 0;
+            animation: fadeIn 1s ease-in-out 1.5s forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .flash-effect {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background: radial-gradient(circle, rgba(74, 144, 226, 0.8) 0%, transparent 70%);
+            border-radius: 50%;
+            animation: flashExpand 0.8s ease-out;
+            pointer-events: none;
+            z-index: 99;
+        }
+
+        @keyframes flashExpand {
+            0% { transform: scale(0); opacity: 1; }
+            100% { transform: scale(4); opacity: 0; }
+        }
+
+        .spark-particle {
+            position: absolute;
+            width: 3px;
+            height: 3px;
+            background: #4a90e2;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: sparkFly 1.2s ease-out forwards;
+        }
+
+        @keyframes sparkFly {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0) translate(var(--dx), var(--dy)); opacity: 0; }
+        }
+
+        .progress-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            color: #2c3e50;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 15px;
+            background: rgba(74, 144, 226, 0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 15px 0;
+            border: 1px solid rgba(74, 144, 226, 0.3);
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4a90e2, #74b9ff);
+            transition: width 0.5s ease;
+            border-radius: 10px;
+        }
+
+        .leaderboard {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            color: #2c3e50;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .leaderboard-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            transition: background 0.3s ease;
+        }
+
+        .leaderboard-item:hover {
+            background: rgba(74, 144, 226, 0.1);
+        }
+
+        .rank-badge {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            font-size: 14px;
+        }
+
+        .rank-1 { background: #ffd700; }
+        .rank-2 { background: #c0c0c0; }
+        .rank-3 { background: #cd7f32; }
+        .rank-other { background: #666; }
+
+        .start-screen, .game-over-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #4a90e2 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            text-align: center;
+        }
+
+        .start-btn, .restart-btn {
+            background: linear-gradient(145deg, #4a90e2, #2a5298);
+            border: none;
+            padding: 20px 40px;
+            border-radius: 25px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .start-btn:hover, .restart-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            border-radius: 10px;
+            color: white;
+            font-weight: bold;
+            z-index: 1001;
+            animation: slideInRight 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .toast.success { background: #27ae60; }
+        .toast.error { background: #e74c3c; }
+        .toast.info { background: #3498db; }
+
+        @keyframes slideInRight {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+                padding: 10px;
+            }
+            
+            .projection-views {
+                height: 400px;
+                gap: 15px;
+            }
+            
+            .component-item {
+                padding: 10px;
+            }
+            
+            .component-svg {
+                width: 60px;
+                height: 60px;
+            }
+        }
+    </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <div class="game-container"><!-- Start Screen -->
+   <div class="start-screen" id="startScreen">
+    <div class="technical-icon">
+     📐
+    </div>
+    <h1 id="gameTitle" style="font-size: 48px; margin: 20px 0; color: #ffffff;">📐 Drag Proyeksi</h1>
+    <p id="schoolName" style="font-size: 24px; margin-bottom: 10px;">SMK Teknik Sepeda Motor</p>
+    <p id="instructorName" style="font-size: 18px; margin-bottom: 30px; opacity: 0.8;">Pak Agung - Guru Gambar Teknik</p>
+    <p style="font-size: 18px; margin-bottom: 30px;">Game Puzzle Proyeksi Gambar Teknik</p>
+    <p style="font-size: 16px; margin-bottom: 30px; max-width: 600px; opacity: 0.9;">Cocokkan komponen 3D dengan proyeksi ortogonalnya yang benar. Seret komponen ke tampak atas, depan, atau samping yang sesuai!</p><input type="text" id="playerName" placeholder="Masukkan nama Anda" style="padding: 15px; border-radius: 10px; border: none; margin-bottom: 20px; font-size: 16px; text-align: center; width: 300px;"> <button class="start-btn" onclick="startGame()">📏 Mulai Proyeksi</button>
+   </div><!-- Game Over Screen -->
+   <div class="game-over-screen" id="gameOverScreen" style="display: none;">
+    <div class="technical-icon">
+     📐
+    </div>
+    <h2 style="font-size: 36px; margin-bottom: 20px; color: #ffffff;">🏆 Proyeksi Selesai!</h2>
+    <div id="finalScore" style="font-size: 24px; margin-bottom: 20px;"></div>
+    <div id="gameStats" style="font-size: 18px; margin-bottom: 30px;"></div>
+    <div id="leaderboardDisplay" class="leaderboard" style="margin-bottom: 20px;"></div><button class="restart-btn" onclick="restartGame()">🔄 Proyeksi Lagi</button>
+   </div><!-- Header -->
+   <header class="header">
+    <div class="game-title">
+     <div class="technical-icon">
+      📐
+     </div><span id="headerTitle">Drag Proyeksi</span>
+    </div>
+    <div class="game-stats">
+     <div class="stat-item">
+      Benar: <span id="correctMatches">0</span>/6
+     </div>
+     <div class="stat-item">
+      Akurasi: <span id="accuracy">100</span>%
+     </div>
+     <div class="stat-item">
+      Skor: <span id="currentScore">0</span>
+     </div>
+     <div class="stat-item timer">
+      Waktu: <span id="timeElapsed">0</span>s
+     </div>
+    </div>
+   </header><!-- Main Content -->
+   <main class="main-content">
+    <div class="projection-workspace">
+     <div class="technical-grid"></div>
+     <h3 style="text-align: center; margin-bottom: 20px; color: #2c3e50;">📐 Proyeksi Ortogonal - Gambar Teknik</h3>
+     <div class="projection-views"><!-- Top View -->
+      <div class="projection-view" data-view="top">
+       <div class="view-label">
+        Tampak Atas
+       </div>
+       <div class="drop-zone-content">
+        Seret proyeksi tampak atas ke sini
+       </div>
+       <svg class="technical-lines" width="100%" height="100%"><!-- Construction lines will be added here -->
+       </svg>
+      </div><!-- Front View -->
+      <div class="projection-view" data-view="front">
+       <div class="view-label">
+        Tampak Depan
+       </div>
+       <div class="drop-zone-content">
+        Seret proyeksi tampak depan ke sini
+       </div>
+       <svg class="technical-lines" width="100%" height="100%"><!-- Construction lines will be added here -->
+       </svg>
+      </div><!-- Isometric View -->
+      <div class="projection-view isometric-view" data-view="isometric">
+       <div class="view-label">
+        Tampak Isometrik
+       </div>
+       <div class="drop-zone-content">
+        <div id="currentComponent" style="font-size: 18px; font-weight: bold; color: #2c3e50;">
+         Pilih komponen untuk memulai proyeksi
+        </div>
+        <div id="isometricDisplay" style="margin-top: 20px;"><!-- Current 3D component will be displayed here -->
+        </div>
+       </div>
+      </div><!-- Side View -->
+      <div class="projection-view" data-view="side" style="grid-column: 2; grid-row: 2;">
+       <div class="view-label">
+        Tampak Samping
+       </div>
+       <div class="drop-zone-content">
+        Seret proyeksi tampak samping ke sini
+       </div>
+       <svg class="technical-lines" width="100%" height="100%"><!-- Construction lines will be added here -->
+       </svg>
+      </div>
+     </div>
+    </div>
+    <div class="components-panel">
+     <div class="components-container">
+      <h4>🔧 Komponen 3D</h4>
+      <div id="componentsList"><!-- Components will be generated here -->
+      </div>
+     </div>
+     <div class="progress-container">
+      <h4>📊 Progress</h4>
+      <div class="progress-bar">
+       <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+      </div>
+      <p style="text-align: center; margin: 10px 0;"><span id="progressText">0/6 Proyeksi Selesai</span></p>
+     </div>
+     <div class="leaderboard" id="leaderboard">
+      <h4>🏆 Top Drafter</h4>
+      <div id="leaderboardList">
+       <p style="text-align: center; color: #666;">Belum ada data</p>
+      </div>
+     </div>
+    </div>
+   </main>
+  </div>
+  <script>
+        // Game State
+        let gameState = {
+            playerName: '',
+            startTime: null,
+            correctMatches: 0,
+            totalAttempts: 0,
+            totalComponents: 6,
+            score: 0,
+            isGameActive: false,
+            currentComponentIndex: 0,
+            placedProjections: new Set(),
+            timer: null
+        };
+
+        // Configuration for Element SDK
+        const defaultConfig = {
+            game_title: "Drag Proyeksi",
+            school_name: "SMK Teknik Sepeda Motor",
+            instructor_name: "Pak Agung - Guru Gambar Teknik",
+            primary_color: "#4a90e2",
+            secondary_color: "#2a5298",
+            accent_color: "#74b9ff",
+            text_color: "#ffffff",
+            surface_color: "#ffffff"
+        };
+
+        // Component definitions with 3D and projections
+        const components = [
+            {
+                id: 'cube',
+                name: 'Kubus',
+                isometric: `
+                    <svg width="80" height="80" viewBox="0 0 80 80">
+                        <g transform="translate(10,10)">
+                            <!-- Front face -->
+                            <rect x="10" y="20" width="30" height="30" fill="#e3f2fd" stroke="#1976d2" stroke-width="2"/>
+                            <!-- Top face -->
+                            <path d="M10 20 L25 5 L55 5 L40 20 Z" fill="#bbdefb" stroke="#1976d2" stroke-width="2"/>
+                            <!-- Right face -->
+                            <path d="M40 20 L55 5 L55 35 L40 50 Z" fill="#90caf9" stroke="#1976d2" stroke-width="2"/>
+                        </g>
+                    </svg>
+                `,
+                projections: {
+                    top: `
+                        <svg width="80" height="80" viewBox="0 0 80 80">
+                            <rect x="25" y="25" width="30" height="30" fill="none" stroke="#1976d2" stroke-width="2"/>
+                            <text x="40" y="15" text-anchor="middle" font-size="8" fill="#666">30</text>
+                            <text x="15" y="40" text-anchor="middle" font-size="8" fill="#666">30</text>
+                        </svg>
+                    `,
+                    front: `
+                        <svg width="80" height="80" viewBox="0 0 80 80">
+                            <rect x="25" y="25" width="30" height="30" fill="none" stroke="#1976d2" stroke-width="2"/>
+                            <text x="40" y="15" text-anchor="middle" font-size="8" fill="#666">30</text>
+                            <text x="15" y="40" text-anchor="middle" font-size="8" fill="#666">30</text>
+                        </svg>
+                    `,
+                    side: `
+                        <svg width="80" height="80" viewBox="0 0 80 80">
+                            <rect x="25" y="25" width="30" height="30" fill="none" stroke="#1976d2" stroke-width="2"/>
+                            <text x="40" y="15" text-anchor="middle" font-size="8" fill="#666">30</text>
+                            <text x="15" y="40" text-anchor="middle" font-size="8" fill="#666">30</text>
+                        </svg>
+                    `
+                }
+            },
+            {
+                id: 'cylinder',
+                name: 'Silinder',
+                isometric: `
+                    <svg width="80" height="80" viewBox="0 0 80 80">
+                        <g transform="translate(10,10)">
+                            <!-- Cylinder body -->
+                            <rect x="20" y="15" width="20" height="35" fill="#e8f5e8" stroke="#2e7d32" stroke-width="2"/>
+                            <!-- Top ellipse -->
+                            <ellipse cx="30" cy="15" rx="10" ry="4" fill="#c8e6c9" stroke="#2e7d32" stroke-width="2"/>
+                            <!-- Bottom ellipse -->
+                            <ellipse cx="30" cy="50" rx="10" ry="4" fill="#a5d6a7" stroke="#2e7d32" stroke-width="2"/>
+                        </g>
+                    </svg>
+                `,
+                projections: {
+                    top: `
+                        <svg width="80" height="80" viewBox="0 0 80 80">
+                            <circle cx="40" cy="40" r="15" fill="none" stroke="#2e7d32" stroke-width="2"/>
+                            <text x="40" y="25" text-anchor="middle" font-size="8" fill="#666">Ø30</text>
+                        </svg>
+                    `,
+                    front: `
+                        <svg width="80" height="80" viewBox="0 0 80 80">
+                            <rect x="25" y="20" width="30" height="40" fill="none" stroke="#2e7d32" stroke-width="2"/>
+                            <line x1="25" y1="20" x2="55" y2="20" stroke="#2e7d32" stroke-width="1" stroke-dasharray="3,3"/>
+                            <line x1="25" y1="60" x2="55" y2="60" stroke="#2e7d32" stroke-width="1" stroke-dasharray="3,3"/>
+                            <text x="40" y="15" text-anchor="middle" font-size="8" fill="#666">30</text>
+                            <text x="15" y="40" text-anchor="middle" font-size="8" fill="#666">40</text>
+                        </svg>
+                    `,
+                    side: `
+                        <svg width="80" height="80" viewBox="0 0 80 80">
+                            <rect x="25" y="20" width="30" height="40" fill="none" stroke="#2e7d32" stroke-width="2"/>
+                            <line x1="25" y1="20" x2="55" y2="20" stroke="#2e7d32" stroke-width="1" stroke-dasharray="3,3"/>
+                            <line x1="25" y1="60" x2="55" y2="60" stroke="#2e7d32" stroke-width="1" stroke-dasharray="3,3"/>
+                            <text x="40" y="15" text-anchor="middle" font-size="8" fill="#666">30</text>
+                            <text x="15" y="40" text-anchor="middle" font-size="8" fill="#666">40</text>
+                        </svg>
+                    `
+                }
+            }
+        ];
+
+        // Generate all projection components (2 components × 3 views = 6 total)
+        const projectionComponents = [];
+        components.forEach(comp => {
+            ['top', 'front', 'side'].forEach(view => {
+                projectionComponents.push({
+                    id: `${comp.id}_${view}`,
+                    componentId: comp.id,
+                    view: view,
+                    name: `${comp.name} - ${getViewName(view)}`,
+                    svg: comp.projections[view]
+                });
+            });
+        });
+
+        // Data handler for persistence
+        const dataHandler = {
+            onDataChanged(data) {
+                updateLeaderboard(data);
+            }
+        };
+
+        // Initialize SDKs
+        async function initializeSDKs() {
+            if (window.dataSdk) {
+                const result = await window.dataSdk.init(dataHandler);
+                if (!result.isOk) {
+                    console.error("Failed to initialize data SDK");
+                }
+            }
+
+            if (window.elementSdk) {
+                await window.elementSdk.init({
+                    defaultConfig,
+                    onConfigChange: async (config) => {
+                        // Update text content
+                        document.getElementById('gameTitle').textContent = config.game_title || defaultConfig.game_title;
+                        document.getElementById('headerTitle').textContent = config.game_title || defaultConfig.game_title;
+                        document.getElementById('schoolName').textContent = config.school_name || defaultConfig.school_name;
+                        document.getElementById('instructorName').textContent = config.instructor_name || defaultConfig.instructor_name;
+                        
+                        // Apply colors
+                        const primaryColor = config.primary_color || defaultConfig.primary_color;
+                        const secondaryColor = config.secondary_color || defaultConfig.secondary_color;
+                        const accentColor = config.accent_color || defaultConfig.accent_color;
+                        
+                        // Update background gradient
+                        document.body.style.background = `linear-gradient(135deg, #1e3c72 0%, ${secondaryColor} 50%, ${primaryColor} 100%)`;
+                        
+                        // Update technical elements
+                        document.querySelectorAll('.technical-icon').forEach(icon => {
+                            icon.style.background = primaryColor;
+                        });
+                        
+                        document.querySelectorAll('.stat-item').forEach(item => {
+                            if (!item.classList.contains('timer')) {
+                                item.style.background = `rgba(74, 144, 226, 0.8)`;
+                            }
+                        });
+                    },
+                    mapToCapabilities: (config) => ({
+                        recolorables: [
+                            {
+                                get: () => config.primary_color || defaultConfig.primary_color,
+                                set: (value) => {
+                                    if (window.elementSdk) {
+                                        window.elementSdk.setConfig({ primary_color: value });
+                                    }
+                                }
+                            },
+                            {
+                                get: () => config.secondary_color || defaultConfig.secondary_color,
+                                set: (value) => {
+                                    if (window.elementSdk) {
+                                        window.elementSdk.setConfig({ secondary_color: value });
+                                    }
+                                }
+                            },
+                            {
+                                get: () => config.accent_color || defaultConfig.accent_color,
+                                set: (value) => {
+                                    if (window.elementSdk) {
+                                        window.elementSdk.setConfig({ accent_color: value });
+                                    }
+                                }
+                            }
+                        ],
+                        borderables: [],
+                        fontEditable: undefined,
+                        fontSizeable: undefined
+                    }),
+                    mapToEditPanelValues: (config) => new Map([
+                        ["game_title", config.game_title || defaultConfig.game_title],
+                        ["school_name", config.school_name || defaultConfig.school_name],
+                        ["instructor_name", config.instructor_name || defaultConfig.instructor_name]
+                    ])
+                });
+            }
+        }
+
+        // Start Game
+        function startGame() {
+            const nameInput = document.getElementById('playerName');
+            if (!nameInput.value.trim()) {
+                showToast('Masukkan nama Anda terlebih dahulu!', 'error');
+                return;
+            }
+            
+            gameState.playerName = nameInput.value.trim();
+            gameState.isGameActive = true;
+            gameState.startTime = Date.now();
+            gameState.correctMatches = 0;
+            gameState.totalAttempts = 0;
+            gameState.score = 0;
+            gameState.currentComponentIndex = 0;
+            gameState.placedProjections.clear();
+            
+            document.getElementById('startScreen').style.display = 'none';
+            document.getElementById('gameOverScreen').style.display = 'none';
+            
+            generateComponents();
+            loadCurrentComponent();
+            setupDragAndDrop();
+            startTimer();
+            updateUI();
+            
+            showToast('📐 Mulai proyeksi gambar teknik!', 'info');
+        }
+
+        // Generate Components
+        function generateComponents() {
+            const componentsList = document.getElementById('componentsList');
+            componentsList.innerHTML = '';
+            
+            // Shuffle projections for variety
+            const shuffledProjections = [...projectionComponents].sort(() => Math.random() - 0.5);
+            
+            shuffledProjections.forEach(proj => {
+                const componentItem = document.createElement('div');
+                componentItem.className = 'component-item';
+                componentItem.draggable = true;
+                componentItem.dataset.projectionId = proj.id;
+                componentItem.dataset.componentId = proj.componentId;
+                componentItem.dataset.view = proj.view;
+                
+                componentItem.innerHTML = `
+                    <div class="component-svg">
+                        ${proj.svg}
+                    </div>
+                    <div class="component-name">${proj.name}</div>
+                `;
+                
+                componentsList.appendChild(componentItem);
+            });
+        }
+
+        // Load Current Component
+        function loadCurrentComponent() {
+            if (gameState.currentComponentIndex < components.length) {
+                const currentComp = components[gameState.currentComponentIndex];
+                document.getElementById('currentComponent').textContent = `Komponen: ${currentComp.name}`;
+                document.getElementById('isometricDisplay').innerHTML = currentComp.isometric;
+            }
+        }
+
+        // Setup Drag and Drop
+        function setupDragAndDrop() {
+            const projectionItems = document.querySelectorAll('.component-item');
+            const dropZones = document.querySelectorAll('.projection-view[data-view]');
+            
+            projectionItems.forEach(item => {
+                item.addEventListener('dragstart', handleDragStart);
+                item.addEventListener('dragend', handleDragEnd);
+            });
+            
+            dropZones.forEach(zone => {
+                zone.addEventListener('dragover', handleDragOver);
+                zone.addEventListener('dragenter', handleDragEnter);
+                zone.addEventListener('dragleave', handleDragLeave);
+                zone.addEventListener('drop', handleDrop);
+            });
+        }
+
+        // Drag Event Handlers
+        function handleDragStart(e) {
+            if (e.target.classList.contains('placed')) {
+                e.preventDefault();
+                return;
+            }
+            
+            const projectionId = e.target.dataset.projectionId;
+            const componentId = e.target.dataset.componentId;
+            const view = e.target.dataset.view;
+            
+            e.dataTransfer.setData('text/plain', JSON.stringify({
+                projectionId,
+                componentId,
+                view
+            }));
+            
+            e.target.style.opacity = '0.5';
+        }
+
+        function handleDragEnd(e) {
+            e.target.style.opacity = '1';
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+        }
+
+        function handleDragEnter(e) {
+            e.preventDefault();
+            const dropZone = e.target.closest('.projection-view[data-view]');
+            if (dropZone && !dropZone.classList.contains('correct')) {
+                dropZone.classList.add('drag-over');
+            }
+        }
+
+        function handleDragLeave(e) {
+            const dropZone = e.target.closest('.projection-view[data-view]');
+            if (dropZone) {
+                dropZone.classList.remove('drag-over');
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const dropZone = e.target.closest('.projection-view[data-view]');
+            if (!dropZone) return;
+            
+            dropZone.classList.remove('drag-over');
+            
+            try {
+                const dragData = JSON.parse(e.dataTransfer.getData('text/plain'));
+                const expectedView = dropZone.dataset.view;
+                const currentComponent = components[gameState.currentComponentIndex];
+                
+                gameState.totalAttempts++;
+                
+                // Check if correct match
+                if (dragData.componentId === currentComponent.id && 
+                    dragData.view === expectedView && 
+                    !gameState.placedProjections.has(dragData.projectionId)) {
+                    
+                    placeProjection(dragData, dropZone);
+                } else {
+                    showToast('❌ Proyeksi tidak sesuai!', 'error');
+                }
+                
+                updateUI();
+                
+            } catch (error) {
+                console.error('Error parsing drag data:', error);
+            }
+        }
+
+        // Place Projection
+        function placeProjection(dragData, dropZone) {
+            gameState.placedProjections.add(dragData.projectionId);
+            gameState.correctMatches++;
+            
+            // Mark component as placed
+            const componentItem = document.querySelector(`[data-projection-id="${dragData.projectionId}"]`);
+            if (componentItem) {
+                componentItem.classList.add('placed');
+                componentItem.draggable = false;
+            }
+            
+            // Update drop zone
+            dropZone.classList.add('correct');
+            const currentComponent = components[gameState.currentComponentIndex];
+            dropZone.querySelector('.drop-zone-content').innerHTML = currentComponent.projections[dragData.view];
+            
+            // Calculate score
+            const timeElapsed = (Date.now() - gameState.startTime) / 1000;
+            const speedBonus = Math.max(0, 150 - Math.floor(timeElapsed / 10) * 10);
+            const accuracyBonus = gameState.totalAttempts === gameState.correctMatches ? 50 : 0;
+            const projectionScore = 200 + speedBonus + accuracyBonus;
+            gameState.score += projectionScore;
+            
+            // Create technical animation
+            createTechnicalAnimation(dropZone, projectionScore);
+            
+            // Check if current component is complete
+            const currentCompProjections = Array.from(gameState.placedProjections)
+                .filter(id => id.startsWith(currentComponent.id));
+            
+            if (currentCompProjections.length === 3) {
+                // Component complete, move to next
+                setTimeout(() => {
+                    gameState.currentComponentIndex++;
+                    if (gameState.currentComponentIndex < components.length) {
+                        loadCurrentComponent();
+                        showToast(`✅ ${currentComponent.name} selesai! Lanjut ke komponen berikutnya`, 'success');
+                    } else {
+                        // All components complete
+                        setTimeout(() => {
+                            completeGame();
+                        }, 1000);
+                    }
+                }, 1500);
+            }
+            
+            showToast(`✅ Proyeksi ${getViewName(dragData.view)} benar! +${projectionScore} poin`, 'success');
+        }
+
+        // Create Technical Animation
+        function createTechnicalAnimation(dropZone, score) {
+            const rect = dropZone.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            // Flash effect
+            const flash = document.createElement('div');
+            flash.className = 'flash-effect';
+            flash.style.left = (centerX - 50) + 'px';
+            flash.style.top = (centerY - 50) + 'px';
+            document.body.appendChild(flash);
+            
+            setTimeout(() => flash.remove(), 800);
+            
+            // Technical sparks
+            for (let i = 0; i < 6; i++) {
+                const spark = document.createElement('div');
+                spark.className = 'spark-particle';
+                spark.style.left = centerX + 'px';
+                spark.style.top = centerY + 'px';
+                
+                const angle = (i / 6) * Math.PI * 2;
+                const distance = 40 + Math.random() * 20;
+                spark.style.setProperty('--dx', Math.cos(angle) * distance + 'px');
+                spark.style.setProperty('--dy', Math.sin(angle) * distance + 'px');
+                
+                document.body.appendChild(spark);
+                setTimeout(() => spark.remove(), 1200);
+            }
+            
+            // Draw construction lines
+            setTimeout(() => {
+                drawConstructionLines(dropZone);
+            }, 500);
+            
+            // Score popup
+            const scorePopup = document.createElement('div');
+            scorePopup.style.cssText = `
+                position: fixed;
+                left: ${centerX}px;
+                top: ${centerY - 30}px;
+                color: #4a90e2;
+                font-weight: bold;
+                font-size: 20px;
+                pointer-events: none;
+                z-index: 1000;
+                animation: scoreFloat 2s ease-out forwards;
+                text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            `;
+            scorePopup.textContent = `+${score}`;
+            document.body.appendChild(scorePopup);
+            
+            setTimeout(() => scorePopup.remove(), 2000);
+        }
+
+        // Draw Construction Lines
+        function drawConstructionLines(dropZone) {
+            const svg = dropZone.querySelector('.technical-lines');
+            if (!svg) return;
+            
+            // Clear existing lines
+            svg.innerHTML = '';
+            
+            // Add construction lines based on view
+            const viewType = dropZone.dataset.view;
+            const lines = getConstructionLines(viewType);
+            
+            lines.forEach((line, index) => {
+                setTimeout(() => {
+                    const lineElement = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    lineElement.setAttribute('x1', line.x1);
+                    lineElement.setAttribute('y1', line.y1);
+                    lineElement.setAttribute('x2', line.x2);
+                    lineElement.setAttribute('y2', line.y2);
+                    lineElement.setAttribute('class', 'construction-line');
+                    svg.appendChild(lineElement);
+                }, index * 200);
+            });
+            
+            // Add dimension lines
+            setTimeout(() => {
+                const dimensions = getDimensionLines(viewType);
+                dimensions.forEach(dim => {
+                    const dimLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    dimLine.setAttribute('x1', dim.x1);
+                    dimLine.setAttribute('y1', dim.y1);
+                    dimLine.setAttribute('x2', dim.x2);
+                    dimLine.setAttribute('y2', dim.y2);
+                    dimLine.setAttribute('class', 'dimension-line');
+                    svg.appendChild(dimLine);
+                    
+                    const dimText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    dimText.setAttribute('x', dim.textX);
+                    dimText.setAttribute('y', dim.textY);
+                    dimText.setAttribute('class', 'dimension-text');
+                    dimText.textContent = dim.text;
+                    svg.appendChild(dimText);
+                });
+            }, 1000);
+        }
+
+        // Get Construction Lines
+        function getConstructionLines(viewType) {
+            const lines = {
+                top: [
+                    { x1: '10%', y1: '20%', x2: '90%', y2: '20%' },
+                    { x1: '10%', y1: '80%', x2: '90%', y2: '80%' },
+                    { x1: '20%', y1: '10%', x2: '20%', y2: '90%' },
+                    { x1: '80%', y1: '10%', x2: '80%', y2: '90%' }
+                ],
+                front: [
+                    { x1: '15%', y1: '25%', x2: '85%', y2: '25%' },
+                    { x1: '15%', y1: '75%', x2: '85%', y2: '75%' },
+                    { x1: '25%', y1: '15%', x2: '25%', y2: '85%' },
+                    { x1: '75%', y1: '15%', x2: '75%', y2: '85%' }
+                ],
+                side: [
+                    { x1: '20%', y1: '30%', x2: '80%', y2: '30%' },
+                    { x1: '20%', y1: '70%', x2: '80%', y2: '70%' },
+                    { x1: '30%', y1: '20%', x2: '30%', y2: '80%' },
+                    { x1: '70%', y1: '20%', x2: '70%', y2: '80%' }
+                ]
+            };
+            return lines[viewType] || [];
+        }
+
+        // Get Dimension Lines
+        function getDimensionLines(viewType) {
+            return [
+                { x1: '25%', y1: '10%', x2: '75%', y2: '10%', textX: '50%', textY: '8%', text: '30' },
+                { x1: '5%', y1: '25%', x2: '5%', y2: '75%', textX: '3%', textY: '50%', text: '30' }
+            ];
+        }
+
+        // Complete Game
+        async function completeGame() {
+            gameState.isGameActive = false;
+            clearInterval(gameState.timer);
+            
+            const completionTime = Math.floor((Date.now() - gameState.startTime) / 1000);
+            const accuracy = Math.round((gameState.correctMatches / gameState.totalAttempts) * 100);
+            const finalScore = gameState.score + (accuracy >= 90 ? 500 : accuracy >= 80 ? 300 : 100);
+            
+            // Save to database
+            if (window.dataSdk) {
+                const result = await window.dataSdk.create({
+                    player_name: gameState.playerName,
+                    completion_time: completionTime,
+                    final_score: finalScore,
+                    correct_matches: gameState.correctMatches,
+                    total_attempts: gameState.totalAttempts,
+                    accuracy_percentage: accuracy,
+                    completed_at: new Date().toISOString()
+                });
+                
+                if (!result.isOk) {
+                    console.error("Failed to save score");
+                }
+            }
+            
+            // Show completion screen
+            document.getElementById('finalScore').innerHTML = `
+                <h3>🏆 ${gameState.playerName}</h3>
+                <p>Skor Akhir: ${finalScore} poin</p>
+            `;
+            
+            document.getElementById('gameStats').innerHTML = `
+                <p>📊 Statistik Proyeksi:</p>
+                <p>• Waktu Penyelesaian: ${Math.floor(completionTime / 60)}m ${completionTime % 60}s</p>
+                <p>• Proyeksi Benar: ${gameState.correctMatches}/${gameState.totalComponents}</p>
+                <p>• Total Percobaan: ${gameState.totalAttempts}</p>
+                <p>• Akurasi: ${accuracy}%</p>
+                <p>• Status: ${accuracy >= 90 ? '🥇 Master Drafter' : accuracy >= 80 ? '🥈 Expert Drafter' : '🥉 Skilled Drafter'}</p>
+            `;
+            
+            document.getElementById('gameOverScreen').style.display = 'flex';
+        }
+
+        // Timer Functions
+        function startTimer() {
+            gameState.timer = setInterval(() => {
+                if (gameState.isGameActive) {
+                    const elapsed = Math.floor((Date.now() - gameState.startTime) / 1000);
+                    document.getElementById('timeElapsed').textContent = elapsed;
+                }
+            }, 1000);
+        }
+
+        // Update UI
+        function updateUI() {
+            document.getElementById('correctMatches').textContent = gameState.correctMatches;
+            document.getElementById('currentScore').textContent = gameState.score;
+            
+            const accuracy = gameState.totalAttempts > 0 ? 
+                Math.round((gameState.correctMatches / gameState.totalAttempts) * 100) : 100;
+            document.getElementById('accuracy').textContent = accuracy;
+            
+            const progress = (gameState.correctMatches / gameState.totalComponents) * 100;
+            document.getElementById('progressFill').style.width = progress + '%';
+            document.getElementById('progressText').textContent = `${gameState.correctMatches}/${gameState.totalComponents} Proyeksi Selesai`;
+        }
+
+        // Restart Game
+        function restartGame() {
+            gameState = {
+                playerName: '',
+                startTime: null,
+                correctMatches: 0,
+                totalAttempts: 0,
+                totalComponents: 6,
+                score: 0,
+                isGameActive: false,
+                currentComponentIndex: 0,
+                placedProjections: new Set(),
+                timer: null
+            };
+            
+            // Reset UI
+            document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('startScreen').style.display = 'flex';
+            document.getElementById('playerName').value = '';
+            
+            // Reset projection views
+            document.querySelectorAll('.projection-view[data-view]').forEach(view => {
+                view.classList.remove('correct', 'drag-over');
+                const content = view.querySelector('.drop-zone-content');
+                const viewName = getViewName(view.dataset.view);
+                content.innerHTML = `Seret proyeksi ${viewName.toLowerCase()} ke sini`;
+                
+                // Clear technical lines
+                const svg = view.querySelector('.technical-lines');
+                if (svg) svg.innerHTML = '';
+            });
+            
+            // Reset progress
+            document.getElementById('progressFill').style.width = '0%';
+            document.getElementById('timeElapsed').textContent = '0';
+            
+            if (gameState.timer) {
+                clearInterval(gameState.timer);
+            }
+        }
+
+        // Update Leaderboard
+        function updateLeaderboard(data) {
+            const sortedData = data.sort((a, b) => b.final_score - a.final_score).slice(0, 5);
+            const leaderboardList = document.getElementById('leaderboardList');
+            const leaderboardDisplay = document.getElementById('leaderboardDisplay');
+            
+            if (sortedData.length > 0) {
+                const html = sortedData.map((entry, index) => `
+                    <div class="leaderboard-item">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <div class="rank-badge rank-${index < 3 ? index + 1 : 'other'}">
+                                ${index + 1}
+                            </div>
+                            <div>
+                                <div style="font-weight: bold;">${entry.player_name}</div>
+                                <div style="font-size: 12px; opacity: 0.7;">
+                                    ${entry.accuracy_percentage}% akurasi
+                                </div>
+                            </div>
+                        </div>
+                        <div style="text-align: right;">
+                            <div style="font-weight: bold;">${entry.final_score} poin</div>
+                            <div style="font-size: 12px; opacity: 0.7;">
+                                ${Math.floor(entry.completion_time / 60)}m ${entry.completion_time % 60}s
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+                
+                if (leaderboardList) leaderboardList.innerHTML = html;
+                if (leaderboardDisplay) leaderboardDisplay.innerHTML = '<h4>🏆 Top Drafter</h4>' + html;
+            }
+        }
+
+        // Helper Functions
+        function getViewName(view) {
+            const names = {
+                top: 'Tampak Atas',
+                front: 'Tampak Depan',
+                side: 'Tampak Samping'
+            };
+            return names[view] || view;
+        }
+
+        // Toast Messages
+        function showToast(message, type) {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+
+        // Add score float animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes scoreFloat {
+                0% { transform: translateY(0); opacity: 1; }
+                100% { transform: translateY(-40px); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Initialize game when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeSDKs();
+        });
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99fd71add696ce02',t:'MTc2MzM2MzgwMS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
